@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Activity, Camera, CircleStop, CloudUpload, HardHat,
   Radio, ShieldCheck, Thermometer, Video, LogIn, LogOut, UserRound,
@@ -46,7 +47,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthError("");
     setAuthBusy(true);
