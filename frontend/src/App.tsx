@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, Camera, CircleStop, CloudUpload, HardHat,
-  Radio, ShieldCheck, Thermometer, Video,
+  Radio, ShieldCheck, Thermometer, Video, LogIn, LogOut, UserRound,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -20,8 +20,21 @@ export default function App() {
   const [status, setStatus] = useState("Ready");
   const [received, setReceived] = useState(0);
   const [serverStatus, setServerStatus] = useState("Checking API…");
+  const [user, setUser] = useState<{id:number;full_name:string;email:string;email_verified:boolean} | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"login"|"register">("login");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
+    fetch(`${API}/api/v1/auth/me`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => setUser(data))
+      .catch(() => setUser(null))
+      .finally(() => setAuthLoading(false));
     fetch(`${API}/health`)
       .then((r) => r.json())
       .then((data) => setServerStatus(data.status === "ok" ? "API connected" : "API unavailable"))
@@ -32,6 +45,39 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthBusy(true);
+    try {
+      const endpoint = authMode === "register" ? "register" : "login";
+      const payload = authMode === "register"
+        ? { full_name: authName, email: authEmail, password: authPassword }
+        : { email: authEmail, password: authPassword };
+      const response = await fetch(`${API}/api/v1/auth/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail ?? "Authentication failed");
+      setUser(data);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Could not sign in");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function logout() {
+    await fetch(`${API}/api/v1/auth/logout`, { method: "POST", credentials: "include" });
+    stopStream();
+    stopCamera();
+    setUser(null);
+    setAuthMode("login");
+  }
 
   async function startCamera() {
     try {
@@ -148,11 +194,37 @@ export default function App() {
     setStreaming(false);
   }
 
+  if (authLoading) {
+    return <main className="shell"><div className="auth-loading">Loading your COREBIT workspace…</div></main>;
+  }
+
+  if (!user) {
+    return (
+      <main className="auth-shell">
+        <div className="auth-brand"><span className="brand-mark"><Activity size={20}/></span> COREBIT <b>AI</b></div>
+        <section className="auth-card">
+          <p className="eyebrow">ENGINEERING INTELLIGENCE PLATFORM</p>
+          <h1>{authMode === "register" ? "Create your account." : "Welcome back."}</h1>
+          <p className="auth-subtitle">{authMode === "register" ? "Start with your personal engineering workspace." : "Sign in to continue to your workspace."}</p>
+          <form onSubmit={submitAuth}>
+            {authMode === "register" && <label>Full name<input value={authName} onChange={e=>setAuthName(e.target.value)} autoComplete="name" required minLength={2}/></label>}
+            <label>Email address<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} autoComplete="email" required/></label>
+            <label>Password<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} autoComplete={authMode === "register" ? "new-password" : "current-password"} required minLength={authMode === "register" ? 10 : 1}/></label>
+            {authError && <p className="auth-error">{authError}</p>}
+            <button className="auth-submit" type="submit" disabled={authBusy}>{authMode === "register" ? <UserRound size={17}/> : <LogIn size={17}/>} {authBusy ? "Please wait…" : authMode === "register" ? "Create account" : "Sign in"}</button>
+          </form>
+          <p className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to COREBIT AI?"} <button type="button" onClick={()=>{setAuthMode(authMode === "register" ? "login" : "register");setAuthError("");}}>{authMode === "register" ? "Sign in" : "Create an account"}</button></p>
+          <p className="auth-footnote">Secure personal account · Organisation workspaces will be available after verification and approval.</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={20} /></span> COREBIT <b>AI</b></a>
-        <div className="status"><span className="dot" /> {serverStatus}</div>
+        <div className="status"><span className="dot" /> {serverStatus} <span className="signed-in">{user.full_name}</span><button className="logout-button" onClick={logout}><LogOut size={14}/> Log out</button></div>
       </header>
 
       <section className="hero">
