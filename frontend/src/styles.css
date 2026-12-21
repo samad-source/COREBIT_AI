@@ -16,3 +16,18 @@ h1,h2{font-family:'Space Grotesk';margin:0;color:#f5f8ff}h1{font-size:clamp(34px
 footer{padding:28px 0;color:#63748b;font-size:9px;letter-spacing:.15em;text-align:center}
 @media(max-width:800px){.shell{padding:0 16px}.grid{grid-template-columns:1fr}.hero{padding:38px 0 28px}.hero-icon{width:62px;height:62px}.video-wrap{height:260px}}
 @media(max-width:430px){.hero-icon{display:none}.panel{padding:15px}.video-wrap{height:220px}.topbar{height:64px}}
+
+
+/* Account access */
+.auth-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 16px;background:radial-gradient(ellipse at 50% 0%,#17344a 0,transparent 45%),#080e19}
+.auth-brand{position:absolute;top:28px;left:clamp(18px,5vw,70px);display:flex;align-items:center;gap:9px;font-family:'Space Grotesk';font-weight:700;letter-spacing:.08em}.auth-brand b{color:#5ed6b0;margin-left:-7px}
+.auth-card{width:min(100%,440px);padding:32px;border:1px solid #29394c;border-radius:18px;background:linear-gradient(145deg,#121e2e,#0e1724);box-shadow:0 24px 70px #0005}
+.auth-card h1{font-size:32px;line-height:1.15}.auth-subtitle{font-size:13px;color:#9eacc0;margin:12px 0 24px}
+.auth-card form{display:flex;flex-direction:column;gap:15px}.auth-card label{display:flex;flex-direction:column;gap:7px;color:#cbd6e4;font-size:11px;font-weight:600}
+.auth-card input{width:100%;padding:12px 13px;border:1px solid #34445a;border-radius:9px;background:#09121f;color:#f2f6fb;font:inherit;font-size:13px;outline:none}.auth-card input:focus{border-color:#5bd7b0;box-shadow:0 0 0 3px #5bd7b018}
+.auth-submit{width:100%;justify-content:center;margin-top:4px;padding:13px}.auth-submit:disabled{opacity:.6;cursor:wait}
+.auth-error{margin:0;color:#ff9aa7;font-size:11px}.auth-switch{text-align:center;color:#9eacc0;font-size:11px;margin:20px 0 0}.auth-switch button{display:inline;padding:0;background:none;color:#6be0b9;font-size:11px}
+.auth-footnote{border-top:1px solid #273447;padding-top:15px;margin:20px 0 0;color:#718198;font-size:10px;line-height:1.5;text-align:center}
+.auth-loading{min-height:75vh;display:grid;place-items:center;color:#a8b8c9;font-size:13px}
+.signed-in{color:#d7e5ef;margin-left:8px}.logout-button{padding:6px 9px;background:#253347;color:#dbe5ef;font-size:10px}
+@media(max-width:600px){.auth-card{padding:24px}.auth-brand{top:18px;left:18px}.status{gap:6px}.signed-in{display:none}}
