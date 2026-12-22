@@ -1,216 +1,53 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  Activity, Camera, CircleStop, CloudUpload, HardHat,
-  Radio, ShieldCheck, Thermometer, Video,
-} from "lucide-react";
+import {useEffect,useRef,useState} from 'react';
+import type {FormEvent} from 'react';
+import {Activity,LayoutDashboard,Building2,FolderKanban,Camera,ScanLine,Radio,FileText,Settings,LogOut,Plus,Upload,Menu,X,ShieldCheck,HardHat,Search,ChevronDown,AlertTriangle,CheckCircle2,Clock3, Thermometer, Users, MapPin, ArrowUpRight} from 'lucide-react';
 
-const API = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
-const INSPECTION_ID = "local-demo-inspection";
-
-export default function App() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const socketRef = useRef<WebSocket | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const frameCallbackRef = useRef<number | null>(null);
-  const frameNumberRef = useRef(0);
-
-  const [cameraOn, setCameraOn] = useState(false);
-  const [streaming, setStreaming] = useState(false);
-  const [status, setStatus] = useState("Ready");
-  const [received, setReceived] = useState(0);
-  const [serverStatus, setServerStatus] = useState("Checking API…");
-
-  useEffect(() => {
-    fetch(`${API}/health`)
-      .then((r) => r.json())
-      .then((data) => setServerStatus(data.status === "ok" ? "API connected" : "API unavailable"))
-      .catch(() => setServerStatus("API unavailable"));
-    return () => {
-      stopStream();
-      stopCamera();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  async function startCamera() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: "environment" } },
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setCameraOn(true);
-      setStatus("Camera ready");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not access camera");
-    }
-  }
-
-  function stopCamera() {
-    if (frameCallbackRef.current !== null && videoRef.current?.cancelVideoFrameCallback) {
-      videoRef.current.cancelVideoFrameCallback(frameCallbackRef.current);
-    }
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraOn(false);
-  }
-
-  async function startStream() {
-    if (!videoRef.current || !canvasRef.current) return;
-    const wsUrl = API.replace(/^http/, "ws") + `/api/v1/live/${INSPECTION_ID}`;
-    const socket = new WebSocket(wsUrl);
-    socket.binaryType = "arraybuffer";
-    socketRef.current = socket;
-
-    socket.onopen = () => {
-      setStreaming(true);
-      setStatus("Live frame transport connected");
-      sendNextFrame();
-    };
-    socket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(event.data);
-        if (message.type === "frame_received") setReceived(message.frame_number);
-      } catch {
-        // Ignore non-JSON messages in this starter.
-      }
-    };
-    socket.onerror = () => setStatus("Streaming connection error");
-    socket.onclose = () => {
-      setStreaming(false);
-      setStatus("Stream disconnected");
-    };
-  }
-
-  function sendNextFrame() {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    const socket = socketRef.current;
-    if (!video || !canvas || !socket || socket.readyState !== WebSocket.OPEN) return;
-
-    // requestVideoFrameCallback schedules work for each frame presented by
-    // the video element. This starter sends each callback frame as JPEG.
-    const context = canvas.getContext("2d");
-    if (!context || video.videoWidth === 0 || video.videoHeight === 0) {
-      scheduleNext();
-      return;
-    }
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const currentFrame = ++frameNumberRef.current;
-
-    canvas.toBlob(async (blob) => {
-      if (!blob) {
-        setStatus(`Could not encode frame ${currentFrame}`);
-        scheduleNext();
-        return;
-      }
-      const activeSocket = socketRef.current;
-      if (activeSocket?.readyState === WebSocket.OPEN) {
-        try {
-          // Awaiting send completion is not an inference acknowledgement.
-          // Browser WebSocket has no per-message server-processing promise.
-          activeSocket.send(blob);
-        } catch {
-          setStatus("Frame transport failed");
-        }
-      }
-      scheduleNext();
-    }, "image/jpeg", 0.82);
-  }
-
-  function scheduleNext() {
-    const video = videoRef.current;
-    if (!video) return;
-    if ("requestVideoFrameCallback" in video) {
-      frameCallbackRef.current = video.requestVideoFrameCallback(() => sendNextFrame());
-    } else {
-      // Fallback for browsers without requestVideoFrameCallback.
-      requestAnimationFrame(() => sendNextFrame());
-    }
-  }
-
-  function stopStream() {
-    if (frameCallbackRef.current !== null && videoRef.current?.cancelVideoFrameCallback) {
-      videoRef.current.cancelVideoFrameCallback(frameCallbackRef.current);
-      frameCallbackRef.current = null;
-    }
-    socketRef.current?.close();
-    socketRef.current = null;
-    setStreaming(false);
-  }
-
-  return (
-    <main className="shell">
-      <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark"><Activity size={20} /></span> COREBIT <b>AI</b></a>
-        <div className="status"><span className="dot" /> {serverStatus}</div>
-      </header>
-
-      <section className="hero">
-        <div>
-          <p className="eyebrow">INFRASTRUCTURE INTELLIGENCE</p>
-          <h1>Inspect with <span>greater insight.</span></h1>
-          <p className="intro">A unified workspace for visual and thermal infrastructure inspections.</p>
-        </div>
-        <div className="hero-icon"><HardHat size={42} /></div>
-      </section>
-
-      <section className="grid">
-        <article className="panel camera-panel">
-          <div className="panel-heading">
-            <div><p className="eyebrow">LIVE VISUAL INSPECTION</p><h2>Camera workspace</h2></div>
-            <span className={`pill ${streaming ? "live" : ""}`}><span className="dot" />{streaming ? "STREAMING" : "STANDBY"}</span>
-          </div>
-          <div className="video-wrap">
-            <video ref={videoRef} playsInline muted />
-            {!cameraOn && <div className="video-placeholder"><Camera size={36}/><strong>Camera preview</strong><span>Start your camera to begin an inspection</span></div>}
-            <div className="video-overlay"><span>COREBIT · LIVE VIEW</span><span>FRAME {frameNumberRef.current}</span></div>
-          </div>
-          <canvas ref={canvasRef} className="hidden-canvas" />
-          <div className="controls">
-            {!cameraOn ? <button onClick={startCamera}><Camera size={17}/> Start camera</button> :
-              <button className="secondary" onClick={stopCamera}><CircleStop size={17}/> Stop camera</button>}
-            {cameraOn && !streaming ? <button onClick={startStream}><Radio size={17}/> Start stream</button> : null}
-            {streaming ? <button className="danger" onClick={stopStream}><CircleStop size={17}/> Stop stream</button> : null}
-          </div>
-          <p className="status-line">{status}</p>
-          <div className="metrics">
-            <div><strong>{received}</strong><span>Frames received</span></div>
-            <div><strong>{streaming ? "Active" : "Idle"}</strong><span>Transport</span></div>
-            <div><strong>Pending</strong><span>AI inference</span></div>
-          </div>
-          <p className="notice">Development mode: frames are transported and acknowledged by the API. No defect-detection model is connected yet.</p>
-        </article>
-
-        <aside className="side-column">
-          <article className="panel">
-            <p className="eyebrow">INSPECTION METHODS</p>
-            <h2>Choose your evidence</h2>
-            <div className="method"><span className="method-icon"><CloudUpload/></span><div><b>Photo & video upload</b><small>Upload existing inspection evidence</small></div></div>
-            <div className="method"><span className="method-icon"><Video/></span><div><b>Continuous camera</b><small>Capture and stream camera frames</small></div></div>
-            <div className="method"><span className="method-icon thermal"><Thermometer/></span><div><b>Thermal inspection</b><small>Thermal images and compatible devices</small></div></div>
-          </article>
-          <article className="panel">
-            <p className="eyebrow">INSPECTION COVERAGE</p>
-            <h2>Infrastructure assets</h2>
-            <div className="asset-list"><span>Buildings</span><span>Bridges</span><span>Roads</span><span>Dams</span></div>
-          </article>
-          <article className="panel safety">
-            <ShieldCheck size={20}/>
-            <div><b>Engineering review matters</b><p>AI findings are preliminary evidence and do not certify structural safety.</p></div>
-          </article>
-        </aside>
-      </section>
-      <footer>COREBIT AI · MVP DEVELOPMENT BUILD · 0.1.0</footer>
-    </main>
-  );
+const API=import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8000';
+type User={id:number;full_name:string;email:string};
+type Project={id:number;name:string;location:string;asset_type:string;status:string;organisation_id:number|null};
+type RecordItem={id:number;kind:string;title:string;status:string;details:string;project_id:number|null;created_at?:string};
+const nav=[['Overview','overview',LayoutDashboard],['Workspaces','workspace',Building2],['Projects','projects',FolderKanban],['Inspections','inspection',Camera],['Blueprint Intelligence','blueprint',ScanLine],['Concrete Intelligence','concrete',HardHat],['Monitoring','monitoring',Radio],['Reports','report',FileText],['Settings','settings',Settings]] as const;
+async function api(path:string,init:RequestInit={}){const r=await fetch(API+path,{...init,credentials:'include',headers:init.body instanceof FormData?init.headers:{'Content-Type':'application/json',...(init.headers||{})}});if(r.status===204)return null;const d=await r.json().catch(()=>({detail:'Unexpected server response'}));if(!r.ok)throw new Error(d.detail||'Request failed');return d;}
+export default function App(){
+ const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),[mode,setMode]=useState<'login'|'register'>('login');
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[error,setError]=useState('');
+ const [page,setPage]=useState('overview'),[mobile,setMobile]=useState(false),[projects,setProjects]=useState<Project[]>([]),[records,setRecords]=useState<RecordItem[]>([]),[workspace,setWorkspace]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [projectName,setProjectName]=useState(''),[projectLocation,setProjectLocation]=useState(''),[assetType,setAssetType]=useState('Building');
+ const [orgName,setOrgName]=useState(''),[orgReason,setOrgReason]=useState('');
+ const [recordTitle,setRecordTitle]=useState(''),[recordDetails,setRecordDetails]=useState(''),[selectedProject,setSelectedProject]=useState('');
+ const [cameraOn,setCameraOn]=useState(false),[cameraError,setCameraError]=useState('');const video=useRef<HTMLVideoElement>(null);const stream=useRef<MediaStream|null>(null);
+ const [search,setSearch]=useState('');
+ async function refresh(){const [p,r,w]=await Promise.all([api('/api/v1/projects'),api('/api/v1/records'),api('/api/v1/workspace')]);setProjects(p);setRecords(r);setWorkspace(w);}
+ useEffect(()=>{api('/api/v1/auth/me').then(setUser).catch(()=>{}).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{if(user)refresh().catch(e=>setNotice(e.message));},[user]);
+ useEffect(()=>()=>{stream.current?.getTracks().forEach(t=>t.stop());},[]);
+ async function auth(e:FormEvent){e.preventDefault();setError('');setBusy(true);try{const d=await api('/api/v1/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{full_name:name,email,password}:{email,password})});setUser(d);}catch(e:any){setError(e.message)}finally{setBusy(false)}}
+ async function logout(){try{await api('/api/v1/auth/logout',{method:'POST'});}finally{stream.current?.getTracks().forEach(t=>t.stop());setUser(null);}}
+ async function createProject(e:FormEvent){e.preventDefault();try{await api('/api/v1/projects',{method:'POST',body:JSON.stringify({name:projectName,location:projectLocation,asset_type:assetType})});setProjectName('');setProjectLocation('');setNotice('Project created');await refresh();}catch(e:any){setNotice(e.message)}}
+ async function createRecord(kind:string){if(!recordTitle.trim())return setNotice('Enter a title first');try{await api('/api/v1/records',{method:'POST',body:JSON.stringify({kind,title:recordTitle,details:recordDetails,project_id:selectedProject?Number(selectedProject):null})});setRecordTitle('');setRecordDetails('');setNotice(`${kind} record saved`);await refresh();}catch(e:any){setNotice(e.message)}}
+ async function requestOrg(e:FormEvent){e.preventDefault();try{await api('/api/v1/organisations/requests',{method:'POST',body:JSON.stringify({name:orgName,reason:orgReason})});setOrgName('');setOrgReason('');setNotice('Organisation request submitted for verification');await refresh();}catch(e:any){setNotice(e.message)}}
+ async function startCamera(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});stream.current=s;if(video.current){video.current.srcObject=s;await video.current.play();}setCameraOn(true);setCameraError('');}catch(e:any){setCameraError(e.message||'Camera permission unavailable')}}
+ function stopCamera(){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCameraOn(false)}
+ async function upload(kind:string,file?:File){if(!file)return;const fd=new FormData();fd.append('file',file);const uploadPath='/api/v1/uploads/'+kind+(selectedProject?'?project_id='+selectedProject:'');try{await api(uploadPath,{method:'POST',body:fd});setNotice(`${file.name} uploaded and stored`);await refresh();}catch(e:any){setNotice(e.message)}}
+ const count=(k:string)=>records.filter(r=>r.kind===k).length;
+ const filteredProjects=projects.filter(p=>(p.name+' '+p.location).toLowerCase().includes(search.toLowerCase()));
+ if(loading)return <div className="loading">COREBIT <b>AI</b><span>Loading secure workspace…</span></div>;
+ if(!user)return <main className="auth"><div className="authBrand"><span className="mark"><Activity/></span>COREBIT <b>AI</b></div><section className="authCard"><div className="eyebrow">ENGINEERING INTELLIGENCE PLATFORM</div><h1>{mode==='login'?'Welcome back.':'Build with confidence.'}</h1><p>One secure identity for your personal engineering work and verified organisation teams.</p><form onSubmit={auth}>{mode==='register'&&<label>Full name<input value={name} onChange={e=>setName(e.target.value)} required minLength={2}/></label>}<label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={mode==='register'?10:1}/></label>{error&&<div className="error">{error}</div>}<button className="primary full" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button></form><div className="switch">{mode==='login'?'New to COREBIT AI?':'Already registered?'} <button onClick={()=>{setMode(mode==='login'?'register':'login');setError('')}}>{mode==='login'?'Create account':'Sign in'}</button></div><small className="muted">Protected session · Personal workspace included · Organisation access by verification</small></section></main>;
+ const title=nav.find(n=>n[1]===page)?.[0]||'Overview';
+ return <div className="app"><aside className={`sidebar ${mobile?'show':''}`}><div className="brand"><span className="mark"><Activity/></span>COREBIT <b>AI</b><button className="close" onClick={()=>setMobile(false)}><X/></button></div><div className="sideLabel">WORKSPACE</div>{nav.map(([label,id,Icon])=><button key={id} className={'nav '+(page===id?'active':'')} onClick={()=>{setPage(id);setMobile(false)}}><Icon size={17}/>{label}{id==='report'&&count('report')>0&&<em>{count('report')}</em>}</button>)}<div className="sideBottom"><div className="profile"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div><b>{user.full_name}</b><small>Personal workspace</small></div></div><button className="nav" onClick={logout}><LogOut size={17}/>Sign out</button></div></aside>
+ <main className="main"><header className="top"><button className="hamb" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">COREBIT AI <span>/</span> {title}</div><div className="topRight"><span className="apiDot"/> API connected <div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div></div></header>
+ <div className="content"><div className="pageHead"><div><div className="eyebrow">INFRASTRUCTURE INTELLIGENCE</div><h1>{page==='overview'?'Engineering clarity.':title}</h1><p>{page==='overview'?'Your projects, evidence and engineering decisions in one connected workspace.':description(page)}</p></div><div className="headActions"><button className="ghost" onClick={()=>setPage('workspace')}><Building2 size={16}/> Workspace</button><button className="primary" onClick={()=>setPage('projects')}><Plus size={16}/> New project</button></div></div>
+ {notice&&<div className="notice"><CheckCircle2 size={16}/>{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
+ {page==='overview'&&<><div className="statGrid"><Stat icon={<FolderKanban/>} label="Active projects" value={projects.length} sub="Across your workspaces"/><Stat icon={<Camera/>} label="Inspections" value={count('inspection')} sub="Evidence records"/><Stat icon={<ScanLine/>} label="Blueprints" value={count('blueprint')} sub="Files uploaded"/><Stat icon={<FileText/>} label="Reports" value={count('report')} sub="Reports prepared"/></div><div className="dashGrid"><section className="panel"><div className="panelHead"><div><h2>Recent projects</h2><p>Your active engineering portfolio</p></div><button className="textBtn" onClick={()=>setPage('projects')}>View all <ArrowUpRight size={14}/></button></div>{projects.length?projects.slice(0,5).map(p=><ProjectRow key={p.id} p={p}/>):<Empty title="No projects yet" text="Create your first project to organise inspections and evidence."/>}</section><section className="panel"><div className="panelHead"><div><h2>Engineering modules</h2><p>Connected capabilities</p></div></div>{[['Visual inspection','Camera capture and evidence','inspection',Camera],['Blueprint intelligence','Plan upload and interpretation-ready files','blueprint',ScanLine],['Concrete intelligence','Maturity and sensor monitoring','concrete',HardHat],['Monitoring','Infrastructure and telemetry records','monitoring',Radio]].map(([a,b,c,I]:any)=><button className="moduleRow" key={c} onClick={()=>setPage(c)}><span className="moduleIcon"><I size={17}/></span><span><b>{a}</b><small>{b}</small></span><ArrowUpRight size={15}/></button>)}</section></div><div className="safetyNote"><ShieldCheck/><span><b>Engineering review remains essential.</b> COREBIT records evidence and preliminary observations; it does not certify structural safety.</span></div></>}
+ {page==='projects'&&<><div className="panel formPanel"><h2>Create a project</h2><form className="inlineForm" onSubmit={createProject}><input placeholder="Project name" value={projectName} onChange={e=>setProjectName(e.target.value)} required/><input placeholder="Location" value={projectLocation} onChange={e=>setProjectLocation(e.target.value)}/><select value={assetType} onChange={e=>setAssetType(e.target.value)}><option>Building</option><option>Bridge</option><option>Road</option><option>Dam</option><option>Other</option></select><button className="primary"><Plus size={15}/> Add project</button></form></div><div className="toolbar"><div className="search"><Search size={16}/><input placeholder="Search projects…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span>{filteredProjects.length} projects</span></div><div className="projectGrid">{filteredProjects.map(p=><div className="projectCard" key={p.id}><div className="projectArt"><HardHat size={30}/><span>{p.asset_type}</span></div><h3>{p.name}</h3><p><MapPin size={13}/>{p.location||'Location not set'}</p><div className="projectFoot"><span className="statusPill">{p.status}</span><span>#{p.id.toString().padStart(4,'0')}</span></div></div>)}</div>{!filteredProjects.length&&<Empty title="No matching projects" text="Create a project or change your search."/>}</>}
+ {page==='workspace'&&<div className="twoCol"><section className="panel"><div className="eyebrow">PERSONAL SPACE</div><h2>Your private workspace</h2><p className="muted">Your personal projects remain yours independently of any organisation membership.</p><div className="workspaceCard"><div className="avatar large">{user.full_name[0]}</div><div><b>{user.full_name}</b><small>{user.email}</small></div><span className="statusPill">Active</span></div><h3>Organisation workspaces</h3>{workspace?.organisations?.length?workspace.organisations.map((o:any)=><div className="listRow" key={o.id}><Building2/><span><b>{o.name}</b><small>{o.role.replace('_',' ')}</small></span></div>):<Empty title="No organisation workspace" text="Submit a request. COREBIT will verify it before activation."/>}{workspace?.requests?.map((r:any)=><div className="listRow" key={r.id}><Clock3/><span><b>{r.name}</b><small>Request #{r.id} · {r.status}</small></span><span className="statusPill">{r.status}</span></div>)}</section><section className="panel"><div className="eyebrow">REQUEST VERIFICATION</div><h2>Create an organisation workspace</h2><p className="muted">Submit company details for COREBIT review. Once approved, you become the organisation administrator.</p><form className="stackForm" onSubmit={requestOrg}><label>Organisation name<input value={orgName} onChange={e=>setOrgName(e.target.value)} required/></label><label>Reason / company details<textarea value={orgReason} onChange={e=>setOrgReason(e.target.value)} rows={4}/></label><button className="primary">Submit for verification</button></form></section></div>}
+ {['inspection','blueprint','monitoring','report','concrete'].includes(page)&&<div className="twoCol"><section className="panel"><div className="eyebrow">{page.toUpperCase()} WORKSPACE</div><h2>{page==='inspection'?'Visual inspection':page==='blueprint'?'Engineering Blueprint Intelligence':page==='concrete'?'Concrete Intelligence':page==='monitoring'?'Infrastructure monitoring':'Engineering reports'}</h2><p className="muted">{description(page)}</p>{page==='inspection'&&<><div className="cameraBox"><video ref={video} autoPlay muted playsInline style={{display:cameraOn?'block':'none'}}/>{!cameraOn&&<div className="cameraEmpty"><Camera size={34}/><b>Camera preview</b><small>Start camera to inspect the live scene</small></div>}</div>{cameraError&&<div className="error">{cameraError}</div>}<div className="buttonRow"><button className="primary" onClick={cameraOn?stopCamera:startCamera}>{cameraOn?'Stop camera':'Start camera'}</button><button className="ghost" onClick={()=>createRecord('inspection')}>Save inspection record</button></div></>}
+ {page==='concrete'&&<div className="concreteStatus"><Thermometer size={32}/><div><b>Hardware integration pending</b><p>Concrete Intelligence interface is reserved for installed maturity / temperature sensors. No simulated strength values are presented as live measurements.</p></div></div>}
+ {page!=='inspection'&&page!=='concrete'&&<><label className="uploadDrop"><Upload size={24}/><b>Upload {page==='blueprint'?'engineering plan':page==='report'?'report attachment':'monitoring evidence'}</b><small>PDF, images, DWG, DXF, IFC and supported media · 50 MB max</small><input type="file" onChange={e=>upload(page,e.target.files?.[0])}/></label><div className="divider">OR CREATE A RECORD</div><label>Record title<input value={recordTitle} onChange={e=>setRecordTitle(e.target.value)} placeholder="e.g. Level 02 structural drawing"/></label><label>Project<select value={selectedProject} onChange={e=>setSelectedProject(e.target.value)}><option value="">Personal / unassigned</option>{projects.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label><label>Details<textarea rows={3} value={recordDetails} onChange={e=>setRecordDetails(e.target.value)}/></label><button className="primary" onClick={()=>createRecord(page)}>Save record</button></>}</section><section className="panel"><div className="panelHead"><div><h2>{title} records</h2><p>Stored in your account</p></div><span className="statusPill">{records.filter(r=>r.kind===page).length} total</span></div>{records.filter(r=>r.kind===page).map(r=><div className="recordRow" key={r.id}><div className="recordIcon"><FileText size={17}/></div><div><b>{r.title}</b><small>{r.status} · {r.details||'No additional details'}</small></div></div>)}{!records.some(r=>r.kind===page)&&<Empty title="Nothing here yet" text="Add an evidence file or create a record to get started."/>}{page==='blueprint'&&<div className="safetyNote"><AlertTriangle/>Files are stored for review. Automated drawing interpretation and 2D/3D overlays are not connected yet.</div>}</section></div>}
+ {page==='settings'&&<div className="panel"><h2>Account settings</h2><div className="workspaceCard"><div className="avatar large">{user.full_name[0]}</div><div><b>{user.full_name}</b><small>{user.email}</small></div></div><div className="safetyNote"><ShieldCheck/>Sessions use HTTP-only cookies. Add HTTPS, email verification, password recovery and stronger abuse controls before production deployment.</div></div>}
+ </div></main></div>
 }
+function description(p:string){return ({projects:'Create and organise infrastructure assets and engineering work.',workspace:'Manage your personal space and verified organisation memberships.',inspection:'Capture visual evidence using your device camera and maintain inspection records.',blueprint:'Upload architectural, structural, electrical and plumbing plans for engineering review.',concrete:'Concrete maturity, temperature and strength monitoring workspace.',monitoring:'Track infrastructure monitoring records and field observations.',report:'Prepare and organise engineering reports and supporting evidence.',settings:'Manage your COREBIT AI account and security.'} as any)[p]||'Your engineering intelligence workspace.'}
+function Stat({icon,label,value,sub}:any){return <div className="stat"><span>{icon}</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>}
+function ProjectRow({p}:any){return <div className="projectRow"><div className="projectIcon"><HardHat/></div><div><b>{p.name}</b><small>{p.asset_type} · {p.location||'Location not set'}</small></div><span className="statusPill">{p.status}</span></div>}
+function Empty({title,text}:any){return <div className="empty"><FolderKanban/><b>{title}</b><span>{text}</span></div>}
